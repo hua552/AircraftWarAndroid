@@ -2,14 +2,8 @@ package edu.hitsz.application;
 
 import edu.hitsz.aircraft.AbstractAircraft;
 import edu.hitsz.aircraft.Abstractenenmy;
-import edu.hitsz.aircraft.AceEnemyFactory;
 import edu.hitsz.aircraft.BossEnemy;
-import edu.hitsz.aircraft.BossEnemyFactory;
-import edu.hitsz.aircraft.EliteEnemyFactory;
-import edu.hitsz.aircraft.ElitePlusEnemyFactory;
-import edu.hitsz.aircraft.EnemyFactory;
 import edu.hitsz.aircraft.HeroAircraft;
-import edu.hitsz.aircraft.MobEnemyFactory;
 import edu.hitsz.bullet.BaseBullet;
 import edu.hitsz.prop.AbstractProp;
 import edu.hitsz.prop.BombProp;
@@ -21,9 +15,15 @@ import edu.hitsz.prop.SuperFireProp;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Android game loop facade that reuses the migrated Java model classes. */
 public final class AndroidGameEngine {
+    public enum SoundEffect { BULLET_HIT, GET_SUPPLY, BOMB_EXPLOSION, GAME_OVER }
+
+    private final DifficultyRules difficulty;
+    private final Consumer<SoundEffect> sound;
+    public static final int TICK_MILLIS = DifficultyRules.TICK_MILLIS;
     private final HeroAircraft hero;
     private final List<AbstractAircraft> enemies = new ArrayList<>();
     private final List<BaseBullet> heroBullets = new ArrayList<>();
@@ -32,18 +32,32 @@ public final class AndroidGameEngine {
     private int tick;
     private int score;
     private int spawnCount;
+    private int spawnTicks;
+    private int heroShootTicks;
+    private int enemyShootTicks;
 
-    public AndroidGameEngine() {
+    public AndroidGameEngine(DifficultyRules difficulty, Consumer<SoundEffect> sound) {
         ImageManager.initHolder();
-        hero = HeroAircraft.getinstance();
-        hero.setLocation(Main.WINDOW_WIDTH / 2, Main.WINDOW_HEIGHT - 80);
+        this.difficulty = difficulty;
+        this.sound = sound;
+        difficulty.initDifficulty();
+        hero = new HeroAircraft(Main.WINDOW_WIDTH / 2, Main.WINDOW_HEIGHT - 80, 0, 0, 100);
     }
 
     public void update() {
+        if (hero.getHp() <= 0) return;
         tick++;
-        if (tick % 35 == 0 && enemies.size() < 6) spawnEnemy();
-        if (tick % 12 == 0) heroBullets.addAll(hero.shoot());
-        if (tick % 70 == 0) {
+        difficulty.update(tick, score);
+        if (++spawnTicks >= difficulty.getEnemySpawnCycle()) {
+            spawnTicks = 0;
+            if (enemies.size() < difficulty.getEnemyMaxNumber()) spawnEnemy();
+        }
+        if (++heroShootTicks >= difficulty.getHeroShootCycle()) {
+            heroShootTicks = 0;
+            heroBullets.addAll(hero.shoot());
+        }
+        if (++enemyShootTicks >= difficulty.getEnemyShootCycle()) {
+            enemyShootTicks = 0;
             for (AbstractAircraft enemy : enemies) enemyBullets.addAll(enemy.shoot());
         }
         enemies.forEach(AbstractAircraft::forward);
@@ -58,6 +72,7 @@ public final class AndroidGameEngine {
         removeInvalid(enemyBullets);
         removeInvalid(enemies);
         removeInvalid(props);
+        if (hero.getHp() <= 0) sound.accept(SoundEffect.GAME_OVER);
     }
 
     public void setPlayfieldHeight(int height) {
@@ -66,27 +81,12 @@ public final class AndroidGameEngine {
     }
 
     private void spawnEnemy() {
-        spawnCount++;
-        int x = 45 + (int) (Math.random() * (Main.WINDOW_WIDTH - 90));
-        int kind = spawnCount % 8;
-        EnemyFactory factory;
-        int hp;
-        int speed;
-        if (kind == 2) {
-            factory = new EliteEnemyFactory(); hp = 60; speed = 4;
-        } else if (kind == 3) {
-            factory = new ElitePlusEnemyFactory(); hp = 90; speed = 4;
-        } else if (kind == 4) {
-            factory = new AceEnemyFactory(); hp = 150; speed = 3;
-        } else if (kind == 0 && !hasBoss()) {
-            factory = new BossEnemyFactory(); hp = 600; speed = 2;
-        } else {
-            factory = new MobEnemyFactory(); hp = 30; speed = 4;
-        }
-        enemies.add(factory.CreateEnemy(x, 30, 0, speed, hp));
+        boolean special = ++spawnCount >= difficulty.enemycountMAX;
+        if (special) spawnCount = 0;
+        enemies.add(difficulty.spawn(special, hasBoss()));
     }
 
-    private boolean hasBoss() {
+    public boolean hasBoss() {
         for (AbstractAircraft enemy : enemies) if (enemy instanceof BossEnemy) return true;
         return false;
     }
@@ -96,18 +96,21 @@ public final class AndroidGameEngine {
             if (bullet.notValid()) continue;
             for (AbstractAircraft enemy : enemies) {
                 if (!enemy.notValid() && enemy.crash(bullet)) {
+                    sound.accept(SoundEffect.BULLET_HIT);
                     enemy.decreaseHp(bullet.getPower());
                     bullet.vanish();
                     if (enemy.notValid()) {
-                        score += enemy instanceof BossEnemy ? 100 : 10;
+                        score += 10;
                         AbstractProp dropped = ((Abstractenenmy) enemy).drop_prop();
                         if (dropped != null) props.add(dropped);
                     }
+                    break;
                 }
             }
         }
         for (BaseBullet bullet : enemyBullets) {
             if (!bullet.notValid() && hero.crash(bullet)) {
+                sound.accept(SoundEffect.BULLET_HIT);
                 hero.decreaseHp(bullet.getPower());
                 bullet.vanish();
             }
@@ -120,6 +123,7 @@ public final class AndroidGameEngine {
         }
         for (AbstractProp prop : props) {
             if (!prop.notValid() && (prop.crash(hero) || hero.crash(prop))) {
+                sound.accept(prop instanceof BombProp ? SoundEffect.BOMB_EXPLOSION : SoundEffect.GET_SUPPLY);
                 if (prop instanceof BombProp || prop instanceof FreezeProp) {
                     for (AbstractAircraft enemy : enemies) {
                         if (enemy instanceof Abstractenenmy) prop.addObserver((Abstractenenmy) enemy);

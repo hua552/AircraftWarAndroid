@@ -1,6 +1,7 @@
 package com.example.aircraftwarandroid
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -10,12 +11,27 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import edu.hitsz.application.AndroidGameEngine
+import android.view.View
+import android.widget.Button
+import edu.hitsz.application.DifficultyRules
+import edu.hitsz.application.EasyGame
+import edu.hitsz.application.HardGame
 import edu.hitsz.application.ImageManager
+import edu.hitsz.application.MediumGame
 import edu.hitsz.basic.AbstractFlyingObject
 
-class BaseGame(context: Context) : SurfaceView(context), SurfaceHolder.Callback, Runnable {
+class BaseGame private constructor(
+    context: Context,
+    difficulty: DifficultyRules,
+    backgroundFile: String
+) : SurfaceView(context), SurfaceHolder.Callback, Runnable {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG);
-    private val engine = AndroidGameEngine();
+    private val audio = GameAudio(context.applicationContext)
+    private val engine = AndroidGameEngine(difficulty, audio::play)
+    private var bossPresent = false
+    private val background = context.assets.open("images/$backgroundFile").use {
+        BitmapFactory.decodeStream(it)
+    }
 
     @Volatile
     private var running = false;
@@ -52,28 +68,43 @@ class BaseGame(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
 
     @Synchronized
     fun resumeGame() {
-        if (!surfaceReady || running) return; running = true; gameThread =
+        if (!surfaceReady || running) return
+        audio.resume()
+        running = true; gameThread =
             Thread(this, "aircraft-war-loop").also { it.start() }
     }
 
     @Synchronized
     fun stopGame() {
         running = false;
+        audio.pause()
         val thread = gameThread; gameThread =
             null; if (thread != null && thread !== Thread.currentThread()) {
             thread.join(500)
         }
     }
 
+    fun releaseGame() {
+        stopGame()
+        audio.release()
+    }
+
     override fun run() {
-        var firstFrame = true; while (running) {
+        var firstFrame = true;
+        while (running) {
             try {
                 synchronized(engine) {
                     if (engine.hero.hp > 0) {
-                        engine.update(); backgroundTop =
+                        engine.update()
+                        val hasBoss = engine.hasBoss()
+                        if (hasBoss != bossPresent) {
+                            bossPresent = hasBoss
+                            audio.setBossPresent(hasBoss)
+                        }
+                        backgroundTop =
                             (backgroundTop + 3f) % height.coerceAtLeast(1)
                     }
-                }; drawFrame(firstFrame); firstFrame = false; Thread.sleep(40)
+                }; drawFrame(firstFrame); firstFrame = false; Thread.sleep(AndroidGameEngine.TICK_MILLIS.toLong())
             } catch (error: InterruptedException) {
                 running = false
             } catch (error: Throwable) {
@@ -130,7 +161,7 @@ class BaseGame(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
             };engine.props.forEach { drawObject(canvas, it.image, it) }; canvas.restore() };
             if (firstFrame) Log.i(
                 TAG,
-                "first frame posted size=${canvas.width}x${canvas.height} bg=${ImageManager.BACKGROUND_IMAGE?.width}x${ImageManager.BACKGROUND_IMAGE?.height}"
+                "first frame posted size=${canvas.width}x${canvas.height} bg=${background?.width}x${background?.height}"
             )
         } finally {
             holder.unlockCanvasAndPost(canvas)
@@ -138,7 +169,7 @@ class BaseGame(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
     }
 
     private fun drawBackground(canvas: Canvas) {
-        val image = ImageManager.BACKGROUND_IMAGE ?: return;
+        val image = background ?: return;
         val first = RectF(0f, backgroundTop - height, width.toFloat(), backgroundTop);
         val second =
             RectF(0f, backgroundTop, width.toFloat(), backgroundTop + height); canvas.drawBitmap(
@@ -178,6 +209,18 @@ class BaseGame(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
     }
 
     companion object {
+        fun bindDifficultyMenu(menu: View, startGame: (BaseGame) -> Unit) {
+            menu.findViewById<Button>(R.id.difficulty_easy).setOnClickListener {
+                startGame(BaseGame(menu.context, EasyGame(), "bg.jpg"))
+            }
+            menu.findViewById<Button>(R.id.difficulty_medium).setOnClickListener {
+                startGame(BaseGame(menu.context, MediumGame(), "bg2.jpg"))
+            }
+            menu.findViewById<Button>(R.id.difficulty_hard).setOnClickListener {
+                startGame(BaseGame(menu.context, HardGame(), "bg3.jpg"))
+            }
+        }
+
         private const val TAG = "BaseGame"
         private const val LOGICAL_WIDTH = 512f
     }

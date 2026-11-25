@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">AircraftWarAndroid</string>
+    <string name="game_title">飞机大战</string>
+    <string name="choose_difficulty">选择难度</string>
+    <string name="difficulty_easy">简单</string>
+    <string name="difficulty_medium">普通</string>
+    <string name="difficulty_hard">困难</string>
 </resources>
