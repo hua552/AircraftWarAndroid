@@ -38,6 +38,18 @@
             android:textColor="#B6C8E3"
             android:textSize="16sp" />
 
+        <EditText
+            android:id="@+id/player_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:hint="@string/player_name"
+            android:inputType="textPersonName"
+            android:maxLength="40"
+            android:maxLines="1"
+            android:textColor="#F4F9FF"
+            android:textColorHint="#B6C8E3" />
+
         <Button
             android:id="@+id/difficulty_easy"
             android:layout_width="match_parent"
@@ -73,5 +85,12 @@
             android:textColor="#101B2D"
             android:textSize="18sp"
             android:textStyle="bold" />
+        <Button
+            android:id="@+id/open_leaderboard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="@string/open_leaderboard" />
     </LinearLayout>
 </ScrollView>

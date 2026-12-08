@@ -5,4 +5,15 @@
     <string name="difficulty_easy">简单</string>
     <string name="difficulty_medium">普通</string>
     <string name="difficulty_hard">困难</string>
+    <string name="player_name">玩家姓名</string>
+    <string name="player_name_required">请输入姓名再开始游戏</string>
+    <string name="open_leaderboard">查看排行榜</string>
+    <string name="leaderboard">排行榜</string>
+    <string name="back_to_menu">返回难度选择</string>
+    <string name="game_over">游戏结束</string>
+    <string name="final_score">本局得分：%1$d</string>
+    <string name="score_save_failed">本局得分：%1$d。成绩保存失败。</string>
+    <string name="no_records">暂无成绩</string>
+    <string name="records_load_failed">成绩读取失败</string>
+    <string name="record_score_label">分数</string>
 </resources>

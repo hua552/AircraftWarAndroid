@@ -23,7 +23,8 @@ import edu.hitsz.basic.AbstractFlyingObject
 class BaseGame private constructor(
     context: Context,
     difficulty: DifficultyRules,
-    backgroundFile: String
+    backgroundFile: String,
+    private val onGameOver: (BaseGame, Int) -> Unit
 ) : SurfaceView(context), SurfaceHolder.Callback, Runnable {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG);
     private val audio = GameAudio(context.applicationContext)
@@ -96,6 +97,10 @@ class BaseGame private constructor(
                 synchronized(engine) {
                     if (engine.hero.hp > 0) {
                         engine.update()
+                        if (engine.hero.hp <= 0) {
+                            val finalScore = engine.score
+                            post { onGameOver(this, finalScore) }
+                        }
                         val hasBoss = engine.hasBoss()
                         if (hasBoss != bossPresent) {
                             bossPresent = hasBoss
@@ -104,9 +109,13 @@ class BaseGame private constructor(
                         backgroundTop =
                             (backgroundTop + 3f) % height.coerceAtLeast(1)
                     }
-                }; drawFrame(firstFrame); firstFrame = false; Thread.sleep(AndroidGameEngine.TICK_MILLIS.toLong())
+                };
+                drawFrame(firstFrame);
+                firstFrame = false;
+                Thread.sleep(AndroidGameEngine.TICK_MILLIS.toLong())
             } catch (error: InterruptedException) {
                 running = false
+//                Log.e(TAG, "interrupt", error); running = false
             } catch (error: Throwable) {
                 Log.e(TAG, "Game loop failed", error); running = false
             }
@@ -119,16 +128,21 @@ class BaseGame private constructor(
                 TAG,
                 "lockCanvas returned null, surfaceValid=${holder.surface.isValid}"
             ); return
-        }; try {
-            canvas.drawColor(Color.BLACK); drawBackground(canvas); synchronized(engine) {
+        };
+        try {
+            canvas.drawColor(Color.BLACK);
+            drawBackground(canvas);
+            synchronized(engine) {
                 canvas.save(); canvas.scale(
                 scale,
                 scale
-            ); drawObject(
+            );
+            drawObject(
                 canvas,
                 ImageManager.HERO_IMAGE,
                 engine.hero
-            ); engine.enemies.forEach {
+            );
+            engine.enemies.forEach {
                 drawObject(
                     canvas,
                     it.image,
@@ -209,16 +223,23 @@ class BaseGame private constructor(
     }
 
     companion object {
-        fun bindDifficultyMenu(menu: View, startGame: (BaseGame) -> Unit) {
-            menu.findViewById<Button>(R.id.difficulty_easy).setOnClickListener {
-                startGame(BaseGame(menu.context, EasyGame(), "bg.jpg"))
+        fun bindDifficultyMenu(
+            menu: View,
+            readName: () -> String?,
+            onGameOver: (BaseGame, String, Int) -> Unit,
+            startGame: (BaseGame) -> Unit
+        ) {
+            fun bind(buttonId: Int, background: String, rules: () -> DifficultyRules) {
+                menu.findViewById<Button>(buttonId).setOnClickListener {
+                    val name = readName() ?: return@setOnClickListener
+                    startGame(BaseGame(menu.context, rules(), background) { game, score ->
+                        onGameOver(game, name, score)
+                    })
+                }
             }
-            menu.findViewById<Button>(R.id.difficulty_medium).setOnClickListener {
-                startGame(BaseGame(menu.context, MediumGame(), "bg2.jpg"))
-            }
-            menu.findViewById<Button>(R.id.difficulty_hard).setOnClickListener {
-                startGame(BaseGame(menu.context, HardGame(), "bg3.jpg"))
-            }
+            bind(R.id.difficulty_easy, "bg.jpg", ::EasyGame)
+            bind(R.id.difficulty_medium, "bg2.jpg", ::MediumGame)
+            bind(R.id.difficulty_hard, "bg3.jpg", ::HardGame)
         }
 
         private const val TAG = "BaseGame"
