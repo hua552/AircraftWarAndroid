@@ -1,0 +1,13 @@
+services:
+  server:
+    build: .
+    image: aircraft-war-server:local
+    restart: unless-stopped
+    ports:
+      - "8888:8888"
+      - "8080:8080"
+    volumes:
+      - leaderboard-data:/app/data
+
+volumes:
+  leaderboard-data:
