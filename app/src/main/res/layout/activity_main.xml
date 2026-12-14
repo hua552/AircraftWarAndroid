@@ -92,5 +92,10 @@
             android:layout_marginTop="8dp"
             android:minHeight="48dp"
             android:text="@string/open_leaderboard" />
+        <Button
+            android:id="@+id/open_online"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/online_play" />
     </LinearLayout>
 </ScrollView>

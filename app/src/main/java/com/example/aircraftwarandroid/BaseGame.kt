@@ -30,6 +30,9 @@ class BaseGame private constructor(
     private val audio = GameAudio(context.applicationContext)
     private val engine = AndroidGameEngine(difficulty, audio::play)
     private var bossPresent = false
+    internal var onLocalScoreChanged: ((Int) -> Unit)? = null
+    @Volatile internal var opponentStatus: String? = null
+    internal var online = false
     private val background = context.assets.open("images/$backgroundFile").use {
         BitmapFactory.decodeStream(it)
     }
@@ -96,10 +99,13 @@ class BaseGame private constructor(
             try {
                 synchronized(engine) {
                     if (engine.hero.hp > 0) {
+                        val previousScore = engine.score
                         engine.update()
                         if (engine.hero.hp <= 0) {
                             val finalScore = engine.score
                             post { onGameOver(this, finalScore) }
+                        } else if (engine.score != previousScore) {
+                            onLocalScoreChanged?.invoke(engine.score)
                         }
                         val hasBoss = engine.hasBoss()
                         if (hasBoss != bossPresent) {
@@ -165,9 +171,11 @@ class BaseGame private constructor(
                 14f,
                 56f,
                 paint
-            ); if (engine.hero.hp <= 0) {
+            )
+            opponentStatus?.let { canvas.drawText(it, 14f, 84f, paint) }
+            if (engine.hero.hp <= 0) {
                 paint.color = Color.RED; paint.textSize = 42f; canvas.drawText(
-                    "GAME OVER",
+                    if (online) "WAITING FOR RESULT" else "GAME OVER",
                     140f,
                     (height / scale) / 2f,
                     paint
@@ -223,23 +231,37 @@ class BaseGame private constructor(
     }
 
     companion object {
+        internal fun onlineGame(
+            context: Context,
+            difficulty: String,
+            onGameOver: (BaseGame, Int) -> Unit
+        ): BaseGame {
+            val (rules, background) = when (difficulty) {
+                "EASY" -> EasyGame() to "bg.jpg"
+                "MEDIUM" -> MediumGame() to "bg2.jpg"
+                "HARD" -> HardGame() to "bg3.jpg"
+                else -> throw IllegalArgumentException("Unknown difficulty")
+            }
+            return BaseGame(context, rules, background, onGameOver).apply { online = true }
+        }
+
         fun bindDifficultyMenu(
             menu: View,
             readName: () -> String?,
-            onGameOver: (BaseGame, String, Int) -> Unit,
+            onGameOver: (BaseGame, String, Int, String) -> Unit,
             startGame: (BaseGame) -> Unit
         ) {
-            fun bind(buttonId: Int, background: String, rules: () -> DifficultyRules) {
+            fun bind(buttonId: Int, difficulty: String, background: String, rules: () -> DifficultyRules) {
                 menu.findViewById<Button>(buttonId).setOnClickListener {
                     val name = readName() ?: return@setOnClickListener
                     startGame(BaseGame(menu.context, rules(), background) { game, score ->
-                        onGameOver(game, name, score)
+                        onGameOver(game, name, score, difficulty)
                     })
                 }
             }
-            bind(R.id.difficulty_easy, "bg.jpg", ::EasyGame)
-            bind(R.id.difficulty_medium, "bg2.jpg", ::MediumGame)
-            bind(R.id.difficulty_hard, "bg3.jpg", ::HardGame)
+            bind(R.id.difficulty_easy, "EASY", "bg.jpg", ::EasyGame)
+            bind(R.id.difficulty_medium, "MEDIUM", "bg2.jpg", ::MediumGame)
+            bind(R.id.difficulty_hard, "HARD", "bg3.jpg", ::HardGame)
         }
 
         private const val TAG = "BaseGame"

@@ -5,6 +5,11 @@
     <string name="difficulty_easy">简单</string>
     <string name="difficulty_medium">普通</string>
     <string name="difficulty_hard">困难</string>
+    <string-array name="leaderboard_difficulties">
+        <item>@string/difficulty_easy</item>
+        <item>@string/difficulty_medium</item>
+        <item>@string/difficulty_hard</item>
+    </string-array>
     <string name="player_name">玩家姓名</string>
     <string name="player_name_required">请输入姓名再开始游戏</string>
     <string name="open_leaderboard">查看排行榜</string>
@@ -16,4 +21,19 @@
     <string name="no_records">暂无成绩</string>
     <string name="records_load_failed">成绩读取失败</string>
     <string name="record_score_label">分数</string>
+    <string name="records_loading">正在加载排行榜…</string>
+    <string name="online_play">联机</string>
+    <string name="relay_host">服务器地址</string>
+    <string name="relay_port">服务器端口</string>
+    <string name="room_id">房间号</string>
+    <string name="join_room">加入房间</string>
+    <string name="online_input_required">请输入服务器地址、姓名和房间号</string>
+    <string name="online_connecting">正在连接…</string>
+    <string name="online_waiting">等待第二名玩家加入</string>
+    <string name="online_choose">两人已到齐，请选择难度并开局</string>
+    <string name="online_wait_host">两人已到齐，等待房主选择难度</string>
+    <string name="online_disconnected">联机连接已断开</string>
+    <string name="online_result">你的最终分数：%1$d\n对手最终分数：%2$d</string>
+    <string name="opponent_alive">对手：%1$d 分 · 存活</string>
+    <string name="opponent_dead">对手：%1$d 分 · 已结束</string>
 </resources>
