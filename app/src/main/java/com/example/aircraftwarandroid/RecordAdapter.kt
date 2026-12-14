@@ -25,6 +25,7 @@ class RecordAdapter(context: Context) : BaseAdapter() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val records = mutableListOf<UserInfo>()
 
+    // 按难度异步查询排行榜，并在主线程更新列表。
     fun getData(difficulty: String, onComplete: (Result<Unit>) -> Unit) {
         records.clear()
         notifyDataSetChanged()
@@ -64,6 +65,7 @@ class RecordAdapter(context: Context) : BaseAdapter() {
         })
     }
 
+    // 提交玩家名、分数和本局难度，在主线程通知界面请求结果。
     fun write(name: String, score: Int, difficulty: String, onComplete: (Result<Unit>) -> Unit) {
         val json = JSONObject()
             .put("name", name)
@@ -94,6 +96,7 @@ class RecordAdapter(context: Context) : BaseAdapter() {
         })
     }
 
+    // 从 JSON 数组提取列表需要的姓名和分数。
     private fun parseRecords(json: JSONArray): List<UserInfo> {
         return List(json.length()) { index ->
             val item = json.getJSONObject(index)

@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         nameInput.setText(playerName)
         menu.findViewById<Button>(R.id.open_online).setOnClickListener {
             playerName = nameInput.text.toString().trim()
-            showOnlineLobby()
+            showOnlineLobby()//联机按钮绑定联机界面
         }
         menu.findViewById<Button>(R.id.open_leaderboard).setOnClickListener {
             playerName = nameInput.text.toString().trim()
@@ -90,10 +90,12 @@ class MainActivity : ComponentActivity() {
         setContentView(menu)
     }
 
+    // 初始化联机大厅，并把连接事件转换成界面操作。
     private fun showOnlineLobby() {
         returnToMenu.isEnabled = true
         setContentView(R.layout.activity_online)
         val panel = findViewById<LinearLayout>(R.id.online_panel)
+        // 保存当前大厅视图，供异步回调判断页面是否仍有效。
         onlinePanel = panel
         val status = findViewById<TextView>(R.id.online_status)
         val host = findViewById<EditText>(R.id.relay_host)
@@ -108,7 +110,8 @@ class MainActivity : ComponentActivity() {
             findViewById<Button>(R.id.online_hard) to "HARD"
         )
         findViewById<Button>(R.id.online_back).setOnClickListener { showDifficultyMenu() }
-        join.setOnClickListener {
+        // 校验入房参数，连接期间禁用按钮以避免重复入房。
+        join.setOnClickListener {//加入房间的回调
             val player = name.text.toString().trim()
             val roomId = room.text.toString().trim()
             val address = host.text.toString().trim()
@@ -124,9 +127,11 @@ class MainActivity : ComponentActivity() {
             join.isEnabled = false
             status.setText(R.string.online_connecting)
             val connection = RelayConnection(
+                // 业务消息已由 RelayConnection 切回主线程。
                 onMessage = { message ->
                     try {
                         when (message.getString("type")) {
+                            // 房间满两人后，只有房主可以选择难度。
                             "ROOM_STATE" -> if (onlinePanel === panel) {
                                 val full = message.getInt("players") == 2
                                 val owner = message.getBoolean("isHost")
@@ -140,6 +145,7 @@ class MainActivity : ComponentActivity() {
                             "START" -> if (onlinePanel === panel && matchId == null) {
                                 startOnlineGame(message)
                             }
+                            // 通过 matchId 确认消息属于当前对局。
                             "OPPONENT_STATE" -> if (message.getString("matchId") == matchId) {
                                 val score = message.getInt("score")
                                 val alive = message.getBoolean("alive")
@@ -180,6 +186,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 },
+                // 大厅断线时恢复入房按钮，对局断线时显示结束提示。
                 onDisconnected = {
                     relay = null
                     if (onlinePanel === panel) {
@@ -192,8 +199,9 @@ class MainActivity : ComponentActivity() {
                 }
             )
             relay = connection
-            connection.join(address, portNumber, roomId, player)
+            connection.join(address, portNumber, roomId, player)//和服务器建立TCP连接
         }
+        // 发送开局请求，收到 START 后才进入游戏。
         difficulties.forEach { (button, difficulty) ->
             button.setOnClickListener {
                 relay?.send(JSONObject().put("type", "START_REQUEST").put("difficulty", difficulty))
